@@ -104,7 +104,13 @@ async Task Read(WebSocket ws, Func<string, Task> onText)
 
 static async Task Close(WebSocket ws, string why)
 {
-    try { if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived) await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, why, CancellationToken.None); }
+    try
+    {
+        // Powód wysyłamy też jako zwykłą wiadomość błędu – pośrednicy (np. Cloudflare przed Render) gubią powód z ramki zamknięcia.
+        if (why.Length > 0 && ws.State == WebSocketState.Open)
+            await ws.SendAsync(Encoding.UTF8.GetBytes(new JsonObject { ["t"] = "error", ["msg"] = why }.ToJsonString()), WebSocketMessageType.Text, true, CancellationToken.None);
+        if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived) await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, why, CancellationToken.None);
+    }
     catch (Exception) { }
 }
 
